@@ -1,10 +1,12 @@
 from fastapi.responses import Response
 from httpx import AsyncClient
 import httpx
-from fastapi import APIRouter, HTTPException, Depends, Request
+from fastapi import APIRouter, HTTPException, Depends, Request, BackgroundTasks
 from schemas import ServiceRequest, GatewayResponse
-from services import get_service_url, get_http, APP_BASE_URL
-
+from services import get_service_url, get_http, APP_BASE_URL, check_rate_limit, redis_stream
+import asyncio
+import random
+import redis.asyncio as redis
 from logger import logging
 
 router = APIRouter()
@@ -45,46 +47,84 @@ async def route_request(request: ServiceRequest, http: AsyncClient = Depends(get
         )
 
 @router.api_route("/{full_path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-async def catch_all(full_path: str, request: Request, http: AsyncClient = Depends(get_http)):
+async def catch_all(
+    full_path: str,
+    request: Request,
+    background_task: BackgroundTasks,
+    max_retries: int = 5, delay: int = 1,
+    http: AsyncClient = Depends(get_http),
+    _ = Depends(check_rate_limit)
+):
 
     # Header handling
-
     headers = {
         k:v for k,v in request.headers.items()
         if k.lower() in {"authorization", "content-type"}
     }
 
+    redis_key = f"analytics"
+    status_code = 500
+    event = ""
+
     try:
-        response = await http.request(
-            url=f"{APP_BASE_URL}{request.url.path}",
-            method=request.method,
-            params=request.url.query,
-            content= await request.body(),
-            headers=headers
-        )
+        for attempt in range(max_retries):
+            try:
+                response = await http.request(
+                    url=f"{APP_BASE_URL}{request.url.path}",
+                    method=request.method,
+                    params=request.url.query,
+                    content= await request.body(),
+                    headers=headers
+                )
+                status_code, event = 200, response.content
 
-        return Response(
-            content=response.content,
-            status_code=response.status_code,
-            media_type=response.headers.get("content-type")
-        )
+                return Response(
+                    content=response.content,
+                    status_code=response.status_code,
+                    media_type=response.headers.get("content-type")
+                )
 
-    except httpx.ConnectError:
-        raise HTTPException(
-            status_code=502, detail="Server Unreachable"
-        )
+            except HTTPException as e:
+                if attempt == max_retries - 1:
+                    status_code, event = e.status_code, e.detail
+                    raise e
 
-    except httpx.ConnectTimeout:
-        raise HTTPException(
-            status_code=504, detail="API Gateway Timed out"
-        )
+                backoff = random.uniform(0, delay * (2 ** attempt))
+                await asyncio.sleep(backoff)
 
-    except httpx.HTTPError as e:
-        raise HTTPException(
-            status_code=502, detail=f"Upstream Error: {e}"
-        )
+            except httpx.ConnectError:
+                status_code, event = 502, "Server Unreachable"
+                raise HTTPException(
+                    status_code=502, detail="Server Unreachable"
+                )
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=str(e)
-        )
+            except httpx.ConnectTimeout:
+                status_code, event = 504, "API Gateway Timed out"
+                raise HTTPException(
+                    status_code=504, detail="API Gateway Timed out"
+                )
+
+            except httpx.HTTPError as e:
+                status_code, event = 502, f"Upstream Error: {e}"
+                raise HTTPException(
+                    status_code=502, detail=f"Upstream Error: {e}"
+                )
+
+            except Exception as e:
+                status_code, event = 500, str(e)
+                raise HTTPException(
+                    status_code=500, detail=str(e)
+                )
+
+    finally:
+        log = {
+            "client_ip" : request.client.host,
+            "path": request.url.path,
+            "method": request.method,
+            "status_code" : status_code,
+            "event": event,
+            "latency_ms" : 0
+
+
+        }
+        background_task.add_task(redis_stream, request.app.state.redis, redis_key, log)

@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
-
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
-from gateway import router as gateway
-
 from httpx import AsyncClient, Limits, Timeout
+from fastapi.responses import JSONResponse
+from fastapi import FastAPI
+import redis.asyncio as redis
+
+from gateway import router as gateway
+from rate_limiter import TokenBucket
 
 
 @asynccontextmanager
@@ -18,7 +19,12 @@ async def lifespan(app: FastAPI):
         ),
         timeout=Timeout(connect=5.0, read=60.0, write=10.0, pool=5.0)
     )
+
+    app.state.redis = redis.Redis(host="localhost", port=6379, decode_responses=True)
+    app.state.rate_limiter = TokenBucket(redis=app.state.redis, refill_rate=1, limit=20, window_seconds=60)
+
     yield
+    await app.state.redis.close()
     await app.state.http.aclose()
 
 app = FastAPI(title="API Gateway", lifespan=lifespan)
