@@ -1,11 +1,8 @@
-from redis_lua import TOKEN_BUCKET_LUA
+from api_gateway.redis_lua import TOKEN_BUCKET_LUA
 from abc import abstractmethod, ABC
-import redis.asyncio as redis
 import time
 import uuid
 import math
-
-redis = redis.Redis(host="localhost", port=6379, decode_responses=True)
 
 class BaseRateLimiter(ABC):
 

@@ -8,11 +8,12 @@ See [docs/PRD.md](docs/PRD.md) for the full architecture, functional/non-functio
 
 - **Milestone 1 (Complete):**
   - Mock/sample backend service (`app/`)
-  - Async reverse-proxy API gateway (`api-gateway/`) using `httpx.AsyncClient` with lifespan connection pooling and upstream error/timeout handling
+  - Async reverse-proxy API gateway (`api_gateway/`) using `httpx.AsyncClient` with lifespan connection pooling and upstream error/timeout handling
   - Redis-backed Token Bucket rate limiter (Lua script) returning `429 Too Many Requests` with `Retry-After` and `X-RateLimit-Remaining` headers
 - **Milestone 2 (In Progress):**
-  - Non-blocking Redis Streams usage tracking producer (`analytics` stream via `BackgroundTasks`)
-  - *Next:* Redis Streams consumer worker, Kafka violation producer/consumer, and multi-replica gateway behind a load balancer in Docker Compose
+  - Non-blocking Redis Streams usage tracking producer (`analytics` stream) for both allowed and `429` requests
+  - Async Redis Streams consumer worker (`api_gateway/worker.py`) validating events with Pydantic and persisting to SQLite (`db/`) via `XREADGROUP` + `XACK`
+  - *Next:* Kafka violation producer/consumer and multi-replica gateway behind a load balancer in Docker Compose
 - **Milestone 3 (Planned):** Load & chaos testing with Locust / k6 (`p95`/`p99` latency and recovery benchmarks)
 
 ## Learning Resources & References

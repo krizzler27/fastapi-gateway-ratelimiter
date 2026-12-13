@@ -2,12 +2,13 @@ from fastapi.responses import Response
 from httpx import AsyncClient
 import httpx
 from fastapi import APIRouter, HTTPException, Depends, Request, BackgroundTasks
-from schemas import ServiceRequest, GatewayResponse
-from services import get_service_url, get_http, APP_BASE_URL, check_rate_limit, redis_stream
+from api_gateway.schemas import ServiceRequest, GatewayResponse
+from api_gateway.services import get_service_url, get_http, check_rate_limit, redis_stream
 import asyncio
 import random
-import redis.asyncio as redis
-from logger import logging
+from api_gateway.config import config
+from api_gateway.logger import logging
+import time
 
 router = APIRouter()
 
@@ -56,13 +57,14 @@ async def catch_all(
     _ = Depends(check_rate_limit)
 ):
 
+    start = time.perf_counter()
+
     # Header handling
     headers = {
         k:v for k,v in request.headers.items()
         if k.lower() in {"authorization", "content-type"}
     }
 
-    redis_key = f"analytics"
     status_code = 500
     event = ""
 
@@ -70,13 +72,13 @@ async def catch_all(
         for attempt in range(max_retries):
             try:
                 response = await http.request(
-                    url=f"{APP_BASE_URL}{request.url.path}",
+                    url=f"{config.APP_BASE_URL}{request.url.path}",
                     method=request.method,
                     params=request.url.query,
                     content= await request.body(),
                     headers=headers
                 )
-                status_code, event = 200, response.content
+                status_code, event = response.status_code, response.content
 
                 return Response(
                     content=response.content,
@@ -123,8 +125,7 @@ async def catch_all(
             "method": request.method,
             "status_code" : status_code,
             "event": event,
-            "latency_ms" : 0
-
-
+            "latency_ms" : (time.perf_counter() - start) * 1000
         }
-        background_task.add_task(redis_stream, request.app.state.redis, redis_key, log)
+
+        background_task.add_task(redis_stream, request.app.state.redis, config.REDIS_STREAM_NAME, log)
