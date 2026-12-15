@@ -1,5 +1,7 @@
 from db.db_engine import Base
 from sqlalchemy.orm import mapped_column, Mapped
+from sqlalchemy import DateTime
+from datetime import datetime
 
 
 class Analytics(Base):
@@ -13,3 +15,4 @@ class Analytics(Base):
     status_code: Mapped[int] = mapped_column(nullable=False)
     event: Mapped[str] = mapped_column(nullable=False)
     latency_ms: Mapped[int] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.now)

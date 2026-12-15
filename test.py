@@ -1,15 +1,26 @@
-from db.redis_engine import redis_client as redis
+from collections import Counter
+import asyncio
 import httpx
 
-async def test_rl(host = "http://127.0.0.1:8000/api/entry"):
-    async with httpx.AsyncClient() as client:
-        for _ in range(500):
+from db.redis_engine import redis_client as redis
+
+async def test_rl(host="http://127.0.0.1:8000/api/entry", total=500, concurrency=50):
+    sem = asyncio.Semaphore(concurrency)  # max requests in flight
+
+    async def hit(client):
+        async with sem:
             try:
                 res = await client.get(host)
                 print(res.status_code, res.text)
-            except Exception as e:
-                print(e)
-        print(await redis.xlen("analytics"))
+                return res.status_code
+            except httpx.HTTPError as e:
+                return type(e).__name__
 
-import asyncio
+    limits = httpx.Limits(max_connections=concurrency)
+    async with httpx.AsyncClient(limits=limits, timeout=10) as client:
+        results = await asyncio.gather(*(hit(client) for _ in range(total)))
+
+    print(Counter(results))  # e.g. Counter({429: 400, 200: 100})
+    print("stream length:", await redis.xlen("analytics"))
+
 asyncio.run(test_rl())

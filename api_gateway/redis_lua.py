@@ -44,3 +44,17 @@ redis.call('EXPIRE', KEYS[1], ttl)
 
 return {allowed, math.floor(tokens), retry_ms}
 """
+
+RL_VIOLATION_LUA = """
+
+local ttl = tonumber(ARGV[1])
+local count = redis.call('INCR', KEYS[1])
+redis.call('EXPIRE', KEYS[1], ttl)
+
+if count >= 10 then
+    redis.call('DEL', KEYS[1])
+    return 1
+end
+
+return 0
+"""

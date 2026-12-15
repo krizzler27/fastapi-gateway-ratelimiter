@@ -4,10 +4,12 @@ from functools import lru_cache
 class Config(BaseSettings):
     REDIS_HOST : str = "localhost"
     REDIS_PORT: int = 6379
-    REDIS_STREAM_NAME: str = f"analytics"
+    REDIS_STREAM_NAME: str = "analytics"
     DATABASE_URL: str = "./db.db"
     APP_BASE_URL: str = "http://localhost:8001"
-
+    KAFKA_RL_VIOLATION_TOPIC: str = "rate-limit-violations"
+    BOOTSTRAP_SERVERS:str = "localhost:9092"
+    REDIS_CONSUMER_NAME: str = "consume-requests"
 
 @lru_cache()
 def get_config() -> Config:
