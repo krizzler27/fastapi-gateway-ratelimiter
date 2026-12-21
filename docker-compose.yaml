@@ -1,0 +1,88 @@
+name: api-gateway
+
+services:
+  redis:
+    image: redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    environment:
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_LISTENERS=PLAINTEXT://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:9092
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+    healthcheck:
+          test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+          interval: 10s
+          retries: 10
+
+  postgres:
+    image: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kriz -d gateway_limiter"]
+      interval: 5s
+      retries: 10
+
+
+  server:
+    build:
+      context: .
+      target: server
+    ports:
+      - "${APP_PORT:-8001}:8001"
+    environment:
+      # - REDIS_HOST=redis
+      # - BOOTSTRAP_SERVERS=kafka:9092
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      # redis:
+      #   condition: service_healthy
+      # kafka:
+      #   condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+
+  api-gateway:
+    build:
+      context: .
+      target: api_gateway
+    ports:
+      - "${GATEWAY_PORT:-8000}:8000"
+    environment:
+      - REDIS_HOST=redis
+      - BOOTSTRAP_SERVERS=kafka:9092
+      - APP_BASE_URL=${APP_BASE_URL}
+      - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+volumes:
+  redis-data:
+  kafka-data:
+  postgres-data:

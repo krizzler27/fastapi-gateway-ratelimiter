@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from router import entryapi
+from server.router import entryapi
 
 app = FastAPI(title="api-rate-limiter")
 
@@ -10,5 +10,5 @@ def health():
         content={"Message":"Server is healthy"},
         status_code=200
     )
-    
+
 app.include_router(entryapi.router)

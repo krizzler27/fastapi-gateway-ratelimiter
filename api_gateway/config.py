@@ -5,7 +5,7 @@ class Config(BaseSettings):
     REDIS_HOST : str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_STREAM_NAME: str = "analytics"
-    DATABASE_URL: str = "./db.db"
+    DATABASE_URL: str = "postgresql+psycopg://kriz:password@localhost:5432/gateway_limiter"
     APP_BASE_URL: str = "http://localhost:8001"
     KAFKA_RL_VIOLATION_TOPIC: str = "rate-limit-violations"
     BOOTSTRAP_SERVERS:str = "localhost:9092"

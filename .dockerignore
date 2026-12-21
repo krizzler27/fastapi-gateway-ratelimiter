@@ -1,0 +1,12 @@
+.venv/
+**/__pycache__
+__pycache__/
+*.pyc
+
+.git
+docs
+README.md
+GEMINI.md
+
+test.py
+.env

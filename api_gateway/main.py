@@ -1,6 +1,5 @@
 import asyncio
 from contextlib import asynccontextmanager
-from socket import timeout
 from httpx import AsyncClient, Limits, Timeout
 from fastapi.responses import JSONResponse
 from fastapi import FastAPI

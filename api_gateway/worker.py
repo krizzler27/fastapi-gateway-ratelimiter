@@ -23,7 +23,7 @@ async def read_redis_stream(stop_event):
                     for msg_id, data in entries:
                         print(msg_id, data)
                         validate_data = AnalyticsData.model_validate(data)
-                        with db.write_session() as session:
+                        with db.session() as session:
                             data = Analytics(**validate_data.model_dump())
                             session.add(data)
 

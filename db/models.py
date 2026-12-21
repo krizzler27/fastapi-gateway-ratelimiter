@@ -14,5 +14,5 @@ class Analytics(Base):
     method: Mapped[str] = mapped_column(nullable=False)
     status_code: Mapped[int] = mapped_column(nullable=False)
     event: Mapped[str] = mapped_column(nullable=False)
-    latency_ms: Mapped[int] = mapped_column(nullable=False)
+    latency_ms: Mapped[float] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
