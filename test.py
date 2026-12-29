@@ -4,7 +4,7 @@ import httpx
 
 from db.redis_engine import redis_client as redis
 
-async def test_rl(host="http://127.0.0.1:8000/api/entry", total=500, concurrency=50):
+async def test_rl(host="http://127.0.0.1:80/api/entry", total=500, concurrency=50):
     sem = asyncio.Semaphore(concurrency)  # max requests in flight
 
     async def hit(client):

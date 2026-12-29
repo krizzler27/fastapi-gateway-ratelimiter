@@ -22,3 +22,4 @@ See [docs/PRD.md](docs/PRD.md) for the full architecture, functional/non-functio
 - API Gateway Learning and Reference: https://python.plainenglish.io/how-i-built-a-mini-internal-api-gateway-using-fastapi-and-pydantic-bd572420b52d
 - Rate Limit and Its Types: https://youtu.be/7y0KWxaUn-E
 - What is an API Gateway: https://youtu.be/6ULyxuHKxg8
+- Docker Learning: https://www.youtube.com/watch?v=_YEUMen_khg&t=5189s
