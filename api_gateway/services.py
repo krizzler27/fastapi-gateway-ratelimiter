@@ -5,7 +5,10 @@ import asyncio
 import time
 import json
 
+from redis import RedisError
 
+
+from api_gateway.circuit_breaker import CircuitOpenError
 from api_gateway.config import config
 from api_gateway.logger import logging
 
@@ -24,12 +27,11 @@ def get_http(request: Request) -> AsyncClient:
     return request.app.state.http
 
 async def check_rate_limit(request: Request):
+
     start = time.perf_counter()
     rate_limiter = request.app.state.rate_limiter
     client_ip = request.client.host
     redis = request.app.state.redis
-
-    data = await rate_limiter.is_allowed(client_ip)
 
     log = {
         "client_ip" : request.client.host,
@@ -40,9 +42,14 @@ async def check_rate_limit(request: Request):
         "latency_ms" : (time.perf_counter() - start) * 1000
     }
 
+    try:
+        with request.app.state.redis_breaker.guard():
+            data = await rate_limiter.is_allowed(client_ip)
+    except (CircuitOpenError, RedisError):
+        return None
 
     if not data.get("allowed"):
-        asyncio.create_task(redis_stream(request.app.state.redis, config.REDIS_STREAM_NAME, log))
+        asyncio.create_task(redis_stream(request.app.state.redis_breaker, request.app.state.redis, config.REDIS_STREAM_NAME, log))
         REDIS_RATELIMIT_COUNTER: str = f"rl:{client_ip}:counter"
 
         count = await request.app.state.violation_script(
@@ -72,8 +79,13 @@ async def check_rate_limit(request: Request):
             }
         )
 
-async def redis_stream(redis, redis_key, log):
-    await redis.xadd(redis_key, log, maxlen=2500, approximate=True)
+
+async def redis_stream(redis_breaker, redis, redis_key, log):
+    try:
+        with redis_breaker.guard():
+            await redis.xadd(redis_key, log, maxlen=2500, approximate=True)
+    except (CircuitOpenError, RedisError):
+        return None
 
 async def kafka_producer(kafka_producer, key, value):
     try:

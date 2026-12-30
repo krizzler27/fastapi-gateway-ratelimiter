@@ -128,4 +128,4 @@ async def catch_all(
             "latency_ms" : (time.perf_counter() - start) * 1000
         }
 
-        background_task.add_task(redis_stream, request.app.state.redis, config.REDIS_STREAM_NAME, log)
+        background_task.add_task(redis_stream, request.app.state.redis_breaker, request.app.state.redis, config.REDIS_STREAM_NAME, log)

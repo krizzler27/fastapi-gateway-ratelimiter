@@ -12,25 +12,26 @@ db = Database()
 
 async def read_redis_stream(stop_event):
 
-    try:
         while not stop_event.is_set():
-            messages = await redis.xreadgroup("requests", config.REDIS_CONSUMER_NAME, {config.REDIS_STREAM_NAME: ">"}, count=5, block=1000)
+            try:
+                messages = await redis.xreadgroup("requests", config.REDIS_CONSUMER_NAME, {config.REDIS_STREAM_NAME: ">"}, count=5, block=250)
 
-            if not messages:
-                continue
-            else:
-                for stream_name, entries in messages:
-                    for msg_id, data in entries:
-                        print(msg_id, data)
-                        validate_data = AnalyticsData.model_validate(data)
-                        with db.session() as session:
-                            data = Analytics(**validate_data.model_dump())
-                            session.add(data)
+                if not messages:
+                    continue
+                else:
+                    for stream_name, entries in messages:
+                        for msg_id, data in entries:
+                            print(msg_id, data)
+                            validate_data = AnalyticsData.model_validate(data)
+                            async with db.session() as session:
+                                data = Analytics(**validate_data.model_dump())
+                                session.add(data)
 
-                        await redis.xack(config.REDIS_STREAM_NAME, "requests", msg_id)
+                            await redis.xack(config.REDIS_STREAM_NAME, "requests", msg_id)
+            except Exception as e:
+                logging.error(f"Error Occured : {e}")
+                await asyncio.sleep(0.5) # to prevent spamming error logs tightly while Redis is down
 
-    except Exception as e:
-        logging.error(f"Error Occured : {e}")
 
 async def kafka_violations(stop_event, consumer):
     await consumer.subscribe([config.KAFKA_RL_VIOLATION_TOPIC])

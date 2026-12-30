@@ -80,13 +80,16 @@ services:
     build:
       context: .
       target: api_gateway
-    ports:
-      - "${GATEWAY_PORT:-8000}:8000"
+    # ports:
+    #   - "${GATEWAY_PORT:-8000}:8000"
+    deploy:
+      replicas: 3
     environment:
       - REDIS_HOST=redis
       - BOOTSTRAP_SERVERS=kafka:9092
       - APP_BASE_URL=${APP_BASE_URL}
       - DATABASE_URL=postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - FORWARDED_ALLOW_IPS=*
     depends_on:
       redis:
         condition: service_healthy

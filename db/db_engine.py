@@ -1,8 +1,9 @@
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from api_gateway.config import config
 
@@ -15,7 +16,7 @@ class Base(DeclarativeBase):
 
 class Database:
     def __init__(self, database_url: str | None = None) -> None:
-        self.engine = create_engine(
+        self.engine = create_async_engine(
             database_url or config.DATABASE_URL,
             pool_size=5,
             max_overflow=5,
@@ -26,19 +27,19 @@ class Database:
                 "options": "-c lock_timeout=15000 -c statement_timeout=30000",
             },
         )
-        self._sessions = sessionmaker(bind=self.engine, expire_on_commit=False)
+        self._sessions = async_sessionmaker(bind=self.engine, expire_on_commit=False)
 
-    def create_tables(self) -> None:
-        with self.engine.begin() as conn:
-            conn.execute(text("SELECT pg_advisory_xact_lock(727001)"))
-            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
-            Base.metadata.create_all(bind=conn)
+    async def create_tables(self) -> None:
+        async with self.engine.begin() as conn:
+            await conn.execute(text("SELECT pg_advisory_xact_lock(727001)"))
+            await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
+            await conn.run_sync(Base.metadata.create_all)
 
-    @contextmanager
-    def session(self) -> Iterator[Session]:
+    @asynccontextmanager
+    async def session(self) -> AsyncGenerator[AsyncSession]:
         """Commits on success, rolls back on error."""
-        with self._sessions() as session, session.begin():
+        async with self._sessions() as session, session.begin():
             yield session
 
-    def dispose(self) -> None:
-        self.engine.dispose()
+    async def dispose(self) -> None:
+        await self.engine.dispose()

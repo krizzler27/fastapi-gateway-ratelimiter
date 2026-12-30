@@ -2,7 +2,7 @@ from collections import Counter
 import asyncio
 import httpx
 
-from db.redis_engine import redis_client as redis
+# from db.redis_engine import redis_client as redis
 
 async def test_rl(host="http://127.0.0.1:80/api/entry", total=500, concurrency=50):
     sem = asyncio.Semaphore(concurrency)  # max requests in flight
@@ -21,6 +21,6 @@ async def test_rl(host="http://127.0.0.1:80/api/entry", total=500, concurrency=5
         results = await asyncio.gather(*(hit(client) for _ in range(total)))
 
     print(Counter(results))  # e.g. Counter({429: 400, 200: 100})
-    print("stream length:", await redis.xlen("analytics"))
+    # print("stream length:", await redis.xlen("analytics")) Moved to docker
 
 asyncio.run(test_rl())

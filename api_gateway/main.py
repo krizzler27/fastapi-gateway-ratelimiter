@@ -14,6 +14,7 @@ from api_gateway.rate_limiter import TokenBucket
 from api_gateway.config import config
 from api_gateway.redis_lua import RL_VIOLATION_LUA
 from api_gateway.logger import logging
+from api_gateway.circuit_breaker import CircuitBreaker
 
 
 @asynccontextmanager
@@ -32,7 +33,7 @@ async def lifespan(app: FastAPI):
     app.state.rate_limiter = TokenBucket(redis=app.state.redis, refill_rate=1, limit=20, window_seconds=60)
     app.state.violation_script = app.state.redis.register_script(RL_VIOLATION_LUA)
 
-
+    app.state.redis_breaker = CircuitBreaker("redis")
     try:
         await redis.xgroup_create(config.REDIS_STREAM_NAME, "requests", id="$", mkstream=True)
     except r.ResponseError as e:
@@ -73,7 +74,7 @@ async def lifespan(app: FastAPI):
 
     db_session = Database()
     import db.models
-    db_session.create_tables()
+    await db_session.create_tables()
 
     from api_gateway.worker import run_worker
     worker_task = asyncio.create_task(run_worker(stop_event, app.state.kafka_consumer))
@@ -87,7 +88,7 @@ async def lifespan(app: FastAPI):
     await app.state.kafka_consumer.close()
     await app.state.kafka_producer.close()
 
-    db_session.dispose()
+    await db_session.dispose()
     await app.state.redis.close()
     await app.state.http.aclose()
 

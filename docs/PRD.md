@@ -11,7 +11,7 @@ Build a multi-node API gateway that intercepts incoming HTTP requests, enforces 
 * **Shared State & Stream Store:** Redis (using Redis Streams + Lua scripts or atomic counters for race-condition-free rate limiting).
 * **Asynchronous Event Pipeline:** Apache Kafka (producer on the gateway, consumer worker for security/audit logging) and Celery (optional background remediation tasks).
 * **Containerization:** Docker & Docker Compose (to spin up multiple gateway replicas, Redis, and Kafka locally or on your cloud VM).
-* **Load & Chaos Testing:** **Locust** (Python-based) or **k6** (Go-based with JS scripts).
+* **Load & Chaos Testing:** Pure **Python** (`httpx` + `asyncio`) scripts in `tests/`.
 
 ---
 
@@ -37,7 +37,7 @@ Build a multi-node API gateway that intercepts incoming HTTP requests, enforces 
 
 ### 5. Testing & "Break It" Validation Plan
 
-Because you have no live users yet, execute these four test stages using **Locust** or **k6**:
+Because you have no live users yet, execute these four test stages using **Python (`httpx` + `asyncio`)** scripts in `tests/`:
 
 1. **Baseline & Spike Load Test (Concurrency Check)**
 * **Action:** Ramp up from 10 to 500+ virtual users hitting multiple gateway replicas simultaneously with the same API key.
@@ -66,6 +66,7 @@ Because you have no live users yet, execute these four test stages using **Locus
 
 1. **Milestone 1:** Single gateway container + mock backend + Redis rate limiter (verify `200` vs. `429` locally).
 2. **Milestone 2:** Scale to 2–3 gateway replicas behind a load balancer in Docker Compose + add Redis Streams usage tracking and Kafka violation producer/consumer.
-3. **Milestone 3:** Write your **Locust** or **k6** test script, run the 4 "Break It" scenarios above, and document the `p95`/`p99` latency and recovery behavior in your project README.
+3. **Milestone 3:** Write your **Python (`httpx` + `asyncio`)** test scripts in `tests/`, run the 4 "Break It" scenarios above, and document the `p95`/`p99` latency and recovery behavior in your project README.
+4. **Milestone 4 (Optional):** Add a minimal **`pytest`** suite for fast unit/integration tests (schema validation, header allowlisting, and mocked Redis/Kafka failure cases) without requiring live Docker containers.
 
 For a practical walkthrough on scripting load scenarios, setting latency thresholds, and reading test metrics, check out [Distributed load testing with k6](https://www.youtube.com/watch?v=-yCisR-aFBg). This talk shows how to structure k6 scenarios and interpret performance outputs, which directly applies to stress-testing your API gateway.
